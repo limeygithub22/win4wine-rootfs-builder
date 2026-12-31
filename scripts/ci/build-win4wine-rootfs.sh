@@ -187,6 +187,10 @@ rmdir "$ROOTFS/usr/local/sbin" 2>/dev/null || true
 cleanup_mounts
 trap - EXIT
 
+# Ensure every file is owner-writable so re-importing the rootfs over an
+# existing tree does not fail with EACCES on read-only files (e.g. sudoers).
+chmod -R u+w "$ROOTFS"
+
 say "Packing rootfs..."
 cd "$(dirname "$ROOTFS")"
 tar --sort=name --mtime='2024-01-01' --owner=0 --group=0 --numeric-owner -cJf "$OUT_DIR/win4wine-rootfs.tar.xz" -C "$ROOTFS" .
