@@ -1,0 +1,61 @@
+name: Build Win4Wine Rootfs
+
+on:
+  workflow_dispatch:
+    inputs:
+      win4wine_tag:
+        description: "win4wine release tag to set up"
+        required: true
+        default: "v0.22.0"
+      box64_tag:
+        description: "Box64 release tag to build"
+        required: true
+        default: "v0.4.4"
+      release_tag:
+        description: "Optional: publish the rootfs as a GitHub Release asset with this tag"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-rootfs:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install host tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            debootstrap qemu-user-static binfmt-support xz-utils ca-certificates curl
+
+      - name: Build win4wine rootfs
+        env:
+          W4W_TAG: ${{ inputs.win4wine_tag }}
+          BOX64_TAG: ${{ inputs.box64_tag }}
+        run: |
+          sudo chmod +x scripts/ci/build-win4wine-rootfs.sh
+          sudo env W4W_TAG="$W4W_TAG" BOX64_TAG="$BOX64_TAG" OUT_DIR="$PWD" \
+            scripts/ci/build-win4wine-rootfs.sh "$PWD/rootfs"
+
+      - name: Upload rootfs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: win4wine-rootfs
+          path: win4wine-rootfs.tar.xz
+          compression-level: 0
+
+      - name: Publish as release asset
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "$TAG" --notes "Prebuilt win4wine ARM64 Debian Trixie rootfs (proot + Box64)."
+          fi
+          gh release upload "$TAG" win4wine-rootfs.tar.xz --clobber
