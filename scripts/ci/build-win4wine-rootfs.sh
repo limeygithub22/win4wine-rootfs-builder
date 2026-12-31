@@ -102,7 +102,7 @@ say "Apt update and base packages..."
 run_in_chroot apt-get update
 run_in_chroot apt-get install -y --no-install-recommends \
   git curl ca-certificates xz-utils sudo 7zip p7zip-full cabextract locales \
-  dbus dbus-x11 xvfb xauth xinput xterm xsetroot setxkbmap x11-xserver-utils x11-xkb-utils \
+  dbus dbus-x11 xvfb xauth xinput xterm x11-xserver-utils x11-xkb-utils \
   pulseaudio build-essential cmake python3 pkg-config \
   libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxcomposite1 libxfixes3 \
   libfreetype6 libfontconfig1 libgnutls30t64 libgl1 libgl1-mesa-dri libegl1 libasound2t64 libpulse0 libdbus-1-3 libudev1 libcups2t64 libunwind8 \
