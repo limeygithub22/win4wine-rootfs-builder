@@ -136,6 +136,7 @@ box64 --version
 
 say "Cloning win4wine ($W4W_TAG)..."
 run_in_chroot git clone --depth 1 --branch "$W4W_TAG" "$W4W_REPO" /opt/win4wine
+run_in_chroot chown -R 1000:1000 /opt/win4wine
 
 say "Running win4wine setup (ReactOS shell)..."
 run_in_chroot su - w4w -c 'cd /opt/win4wine && LANG=en_US.UTF-8 ./scripts/setup.sh --shell reactos --lang en'
