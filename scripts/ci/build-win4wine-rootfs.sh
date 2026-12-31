@@ -145,18 +145,19 @@ run_in_chroot git clone --depth 1 --branch "$W4W_TAG" "$W4W_REPO" /opt/win4wine
 run_in_chroot chown -R 1000:1000 /opt/win4wine
 
 # Run win4wine setup as w4w
-# Give w4w a config directory outside /root, so root-run package installs cannot lock it.
-run_in_chroot mkdir -p /home/w4w/.config
+# Give w4w a home outside /root, so root-run package installs cannot lock it.
+run_in_chroot mkdir -p /home/w4w/.config /home/w4w/.local/bin
 run_in_chroot chown -R 1000:1000 /home/w4w
 
 say "Running win4wine setup (ReactOS shell)..."
-run_in_chroot su - w4w -c 'export XDG_CONFIG_HOME=/home/w4w/.config; cd /opt/win4wine && LANG=en_US.UTF-8 ./scripts/setup.sh --shell reactos --lang en'
+run_in_chroot su - w4w -c 'export HOME=/home/w4w XDG_CONFIG_HOME=/home/w4w/.config; cd /opt/win4wine && LANG=en_US.UTF-8 ./scripts/setup.sh --shell reactos --lang en'
 
-# Move the resulting config into /root for the root runtime, and make it root-owned.
-run_in_chroot rm -rf /root/.config
-run_in_chroot mkdir -p /root/.config
+# Move the resulting user files into /root for the root runtime, and make them root-owned.
+run_in_chroot rm -rf /root/.config /root/.local
+run_in_chroot mkdir -p /root/.config /root/.local
 run_in_chroot cp -a /home/w4w/.config/. /root/.config/
-run_in_chroot chown -R 0:0 /root/.config
+run_in_chroot cp -a /home/w4w/.local/. /root/.local/
+run_in_chroot chown -R 0:0 /root/.config /root/.local
 run_in_chroot rm -rf /home/w4w
 
 # Write start-win4wine.sh into the rootfs
