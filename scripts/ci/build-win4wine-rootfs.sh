@@ -158,6 +158,8 @@ run_in_chroot mkdir -p /root/.config /root/.local
 run_in_chroot cp -a /home/w4w/.config/. /root/.config/
 run_in_chroot cp -a /home/w4w/.local/. /root/.local/
 run_in_chroot chown -R 0:0 /root/.config /root/.local
+# Runtime home is /root, so repoint the Wine prefix H: drive symlink there.
+run_in_chroot bash -c 'for l in $(find /opt/win4wine/.local -type l); do if [ "$(readlink "$l")" = "/home/w4w" ]; then ln -sfn /root "$l"; fi; done'
 run_in_chroot rm -rf /home/w4w
 
 # Write start-win4wine.sh into the rootfs
