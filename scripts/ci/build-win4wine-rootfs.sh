@@ -114,7 +114,10 @@ run_in_chroot sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.ge
 run_in_chroot locale-gen
 
 run_in_chroot useradd -M -d /root -s /bin/bash -u 1000 w4w || true
-run_in_chroot chown 1000:1000 /root
+run_in_chroot chown -R 1000:1000 /root
+run_in_chroot chmod 700 /root
+run_in_chroot mkdir -p /root/.config /root/.cache /root/.local/share
+run_in_chroot chown -R 1000:1000 /root/.config /root/.cache /root/.local
 printf 'w4w ALL=(ALL) NOPASSWD:ALL\nDefaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"\n' \
   > "$ROOTFS/etc/sudoers.d/w4w"
 chmod 440 "$ROOTFS/etc/sudoers.d/w4w"
@@ -151,6 +154,7 @@ cp "$START_SCRIPT" "$OUT_DIR/start-win4wine.sh" 2>/dev/null || true
 say "Cleaning up..."
 run_in_chroot bash -c '
 set -u
+chown -R 0:0 /root /opt/win4wine
 rm -rf /opt/win4wine/.local/dl /opt/win4wine/.local/release-sums /opt/win4wine/.local/release-bridge /opt/win4wine/.local/bridge.unpack
 rm -rf /tmp/* /var/tmp/* 2>/dev/null || true
 apt-get clean
