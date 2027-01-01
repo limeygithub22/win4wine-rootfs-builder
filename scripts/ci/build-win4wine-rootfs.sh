@@ -204,6 +204,6 @@ chmod -R u+w "$ROOTFS"
 
 say "Packing rootfs..."
 cd "$(dirname "$ROOTFS")"
-tar --sort=name --mtime='2024-01-01' --owner=0 --group=0 --numeric-owner -cJf "$OUT_DIR/win4wine-rootfs.tar.xz" -C "$ROOTFS" .
+tar --sort=name --owner=0 --group=0 --numeric-owner -cJf "$OUT_DIR/win4wine-rootfs.tar.xz" -C "$ROOTFS" .
 ls -lh "$OUT_DIR/win4wine-rootfs.tar.xz"
 say "Done."
