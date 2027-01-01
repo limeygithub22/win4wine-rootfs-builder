@@ -153,6 +153,22 @@ say "Cloning win4wine ($W4W_TAG)..."
 run_in_chroot git clone --depth 1 --branch "$W4W_TAG" "$W4W_REPO" /opt/win4wine
 run_in_chroot chown -R 1000:1000 /opt/win4wine
 
+# Patch the w4w session source for proot on Android:
+# - Android blocks the kernel uevent netlink socket (EACCES), so drop the
+#   "no uevents (Permission denied)" warning from the session;
+# - the polkit agent cannot start without a system D-Bus (status 1), and the
+#   supervisor would repeat "the polkit agent keeps ending"; the ReactOS
+#   session config turns the permission prompt off below instead.
+run_in_chroot python3 - <<'PATCH_UEVENT'
+p = '/opt/win4wine/session/screen.c'
+s = open(p).read()
+old = '    if (fd < 0)\n        printf("no uevents (%s): Power Options keep the power source of the logon\\n", strerror(errno)), fflush(stdout);\n'
+if old not in s:
+    raise SystemExit('uevent warning line not found in screen.c')
+open(p, 'w').write(s.replace(old, ''))
+print('patched uevent warning')
+PATCH_UEVENT
+
 # Give w4w a home outside /root, so root-run package installs cannot lock it.
 run_in_chroot mkdir -p /home/w4w/.config /home/w4w/.local/bin
 run_in_chroot chown -R 1000:1000 /home/w4w
@@ -169,6 +185,21 @@ run_in_chroot chown -R 0:0 /root/.config /root/.local
 # Runtime home is /root, so repoint the Wine prefix H: drive symlink there.
 run_in_chroot bash -c 'for l in $(find /opt/win4wine/.local -type l); do if [ "$(readlink "$l")" = "/home/w4w" ]; then ln -sfn /root "$l"; fi; done'
 run_in_chroot rm -rf /home/w4w
+
+# Under proot there is no system D-Bus or logind, so the polkit agent exits at
+# once with status 1. Turn off the permission prompt in the ReactOS session so
+# the supervisor does not start it and does not log "the polkit agent keeps
+# ending (status 1)".
+run_in_chroot python3 - <<'PATCH_CONFIG'
+import json
+p = '/root/.config/win4wine/reactos-session.json'
+c = json.load(open(p))
+c['permission_prompt'] = False
+with open(p, 'w') as f:
+    json.dump(c, f, indent=2)
+    f.write('\n')
+print('permission_prompt disabled in reactos-session.json')
+PATCH_CONFIG
 
 # wine-box64/share must resolve under proot: an absolute symlink does not,
 # so replace the (absolute) one setup.sh created with a RELATIVE symlink.
