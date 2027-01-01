@@ -26,6 +26,7 @@ say() { printf '>>> %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
 cleanup_mounts() {
+  # Unmount what we mounted, in reverse order.
   for mp in "$ROOTFS/dev/pts" "$ROOTFS/dev" "$ROOTFS/sys" "$ROOTFS/proc"; do
     if mountpoint -q "$mp" 2>/dev/null; then
       umount -l "$mp" 2>/dev/null || true
@@ -34,6 +35,7 @@ cleanup_mounts() {
 }
 trap cleanup_mounts EXIT
 
+# Host tools
 if [ ! -x "$(command -v debootstrap)" ]; then
   apt-get update
   apt-get install -y --no-install-recommends debootstrap xz-utils ca-certificates curl
@@ -50,8 +52,10 @@ else
   debootstrap --arch=arm64 --variant=minbase --foreign trixie "$ROOTFS" "$DEBIAN_MIRROR"
 fi
 
+# Prepare chroot
 cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf" 2>/dev/null || printf 'nameserver 8.8.8.8\n' > "$ROOTFS/etc/resolv.conf"
 
+# Fake systemctl so setup.sh's service calls do not fail inside the chroot.
 mkdir -p "$ROOTFS/usr/local/sbin"
 cat > "$ROOTFS/usr/local/sbin/systemctl" <<'SHIM'
 #!/bin/bash
@@ -60,6 +64,7 @@ exit 0
 SHIM
 chmod +x "$ROOTFS/usr/local/sbin/systemctl"
 
+# Make setup.sh skip installing lightdm by pretending a default display manager is set.
 mkdir -p "$ROOTFS/etc/X11"
 printf '/bin/true\n' > "$ROOTFS/etc/X11/default-display-manager"
 
@@ -92,6 +97,7 @@ if [ "$FOREIGN" -eq 1 ]; then
   run_in_chroot /debootstrap/debootstrap --second-stage
 fi
 
+# Configure apt sources
 cat > "$ROOTFS/etc/apt/sources.list" <<'EOF'
 deb http://deb.debian.org/debian trixie main contrib non-free non-free-firmware
 deb http://deb.debian.org/debian trixie-updates main contrib non-free non-free-firmware
@@ -102,7 +108,7 @@ say "Apt update and base packages..."
 run_in_chroot apt-get update
 run_in_chroot apt-get install -y --no-install-recommends \
   git curl ca-certificates xz-utils sudo 7zip p7zip-full cabextract locales \
-  dbus dbus-x11 xvfb xauth xinput xterm x11-xserver-utils x11-xkb-utils \
+  dbus dbus-x11 xvfb tigervnc-standalone-server xauth xinput xterm x11-xserver-utils x11-xkb-utils \
   pulseaudio build-essential cmake python3 pkg-config \
   libx11-6 libxext6 libxrender1 libxrandr2 libxi6 libxcursor1 libxinerama1 libxcomposite1 libxfixes3 \
   libfreetype6 libfontconfig1 libgnutls30t64 libgl1 libgl1-mesa-dri libegl1 libasound2t64 libpulse0 libdbus-1-3 libudev1 libcups2t64 libunwind8 \
@@ -110,9 +116,11 @@ run_in_chroot apt-get install -y --no-install-recommends \
   libxcb1 libxcb-composite0 libxcb-damage0 libxcb-shape0 libxcb-xtest0 libxcb-randr0 libxcb-present0 libxcb-render0 libxcb-xfixes0 libwayland-client0 libxkbcommon0 \
   libglib2.0-0t64 libgdk-pixbuf-2.0-0 libcairo2 libpango-1.0-0 libpangocairo-1.0-0 librsvg2-common fonts-dejavu-core
 
+# Locale
 run_in_chroot sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen
 run_in_chroot locale-gen
 
+# User w4w with home /root
 run_in_chroot useradd -M -d /root -s /bin/bash -u 1000 w4w || true
 run_in_chroot chown -R 1000:1000 /root
 run_in_chroot chmod 700 /root
@@ -122,6 +130,7 @@ printf 'w4w ALL=(ALL) NOPASSWD:ALL\nDefaults secure_path="/usr/local/sbin:/usr/l
   > "$ROOTFS/etc/sudoers.d/w4w"
 chmod 440 "$ROOTFS/etc/sudoers.d/w4w"
 
+# Build Box64 from source
 say "Building Box64 ($BOX64_TAG)..."
 run_in_chroot bash -c '
 set -eu
@@ -144,7 +153,6 @@ say "Cloning win4wine ($W4W_TAG)..."
 run_in_chroot git clone --depth 1 --branch "$W4W_TAG" "$W4W_REPO" /opt/win4wine
 run_in_chroot chown -R 1000:1000 /opt/win4wine
 
-# Run win4wine setup as w4w
 # Give w4w a home outside /root, so root-run package installs cannot lock it.
 run_in_chroot mkdir -p /home/w4w/.config /home/w4w/.local/bin
 run_in_chroot chown -R 1000:1000 /home/w4w
@@ -166,10 +174,13 @@ run_in_chroot rm -rf /home/w4w
 START_SCRIPT="$ROOTFS/usr/local/bin/start-win4wine.sh"
 cp "$(dirname "$0")/start-win4wine.sh" "$START_SCRIPT"
 chmod +x "$START_SCRIPT"
+# Also place it in a known spot for the workflow artifact if needed
 mkdir -p "$ROOTFS/usr/local/bin"
 
+# Install start script copy for reference
 cp "$START_SCRIPT" "$OUT_DIR/start-win4wine.sh" 2>/dev/null || true
 
+# Cleanup: remove caches, lists, downloads
 say "Cleaning up..."
 run_in_chroot bash -c '
 set -u
@@ -180,7 +191,7 @@ apt-get clean
 rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /var/cache/debconf/*-old
 rm -f /etc/machine-id
 '
-
+# Remove the systemctl shim from the final rootfs (it is only a build aid)
 rm -f "$ROOTFS/usr/local/sbin/systemctl"
 rmdir "$ROOTFS/usr/local/sbin" 2>/dev/null || true
 
