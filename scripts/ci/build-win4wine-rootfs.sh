@@ -173,7 +173,7 @@ run_in_chroot rm -rf /home/w4w
 # Make wine.inf reachable under wine-box64, so w4w's WineRoot() (based on the
 # wine-box64 wrapper) finds it. Otherwise reactos stage never sees wineCurrent.
 run_in_chroot mkdir -p /opt/win4wine/.local/wine-box64/share/wine
-run_in_chroot ln -sfn /opt/win4wine/.local/wine-install/share/wine/wine.inf /opt/win4wine/.local/wine-box64/share/wine/wine.inf
+run_in_chroot ln -sfn /opt/win4wine/.local/wine-install/share/wine/wine.inf /opt/win4wine/.local/wine-box64/share/wine/wine.inf || true
 
 # Write start-win4wine.sh into the rootfs
 START_SCRIPT="$ROOTFS/usr/local/bin/start-win4wine.sh"
