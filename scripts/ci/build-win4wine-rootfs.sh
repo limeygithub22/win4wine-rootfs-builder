@@ -176,6 +176,12 @@ run_in_chroot rm -rf /home/w4w
 run_in_chroot rm -f /opt/win4wine/.local/wine-box64/share
 run_in_chroot ln -s ../wine-install/share /opt/win4wine/.local/wine-box64/share || true
 
+# TigerVNC's /usr/bin/Xvnc is an update-alternatives symlink to an absolute
+# target (/etc/alternatives/Xvnc -> /usr/bin/Xtigervnc), which does not resolve
+# under proot. Replace it with a relative symlink so Xvnc works in the session.
+run_in_chroot rm -f /usr/bin/Xvnc
+run_in_chroot ln -s Xtigervnc /usr/bin/Xvnc || true
+
 # Write start-win4wine.sh into the rootfs
 START_SCRIPT="$ROOTFS/usr/local/bin/start-win4wine.sh"
 cp "$(dirname "$0")/start-win4wine.sh" "$START_SCRIPT"
